@@ -3152,3 +3152,30 @@ input, select, textarea { font-family: inherit; }
 .wide-promo-section.is-bf .wide-promo-tag{background:linear-gradient(90deg,#f5c542,#d4a017);color:#0a0a0a;border-color:transparent;font-weight:800}
 .wide-promo-section.is-bf h2{color:#fff}
 .wide-promo-section.is-bf .wide-promo-content .btn-hero-primary{background:#f5c542;color:#0a0a0a;font-weight:800}
+
+/* ── Christmas look (only active while <html class="xmas">; see js/app.js) ── */
+.xmas-garland{height:16px;position:relative;z-index:6;background:
+  radial-gradient(circle at 10px 8px,#ef4444 3.5px,transparent 4.5px) 0 0/48px 16px repeat-x,
+  radial-gradient(circle at 10px 8px,#f5c542 3.5px,transparent 4.5px) 12px 0/48px 16px repeat-x,
+  radial-gradient(circle at 10px 8px,#22c55e 3.5px,transparent 4.5px) 24px 0/48px 16px repeat-x,
+  radial-gradient(circle at 10px 8px,#fff 3.5px,transparent 4.5px) 36px 0/48px 16px repeat-x,
+  linear-gradient(#14532d,#14532d) 0 0/100% 2px no-repeat;animation:xmasTwinkle 2.4s ease-in-out infinite alternate}
+@keyframes xmasTwinkle{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
+.xmas-snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.xmas-flake{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 4px rgba(147,197,253,.9);
+  animation:xmasFall linear infinite,xmasSway ease-in-out infinite alternate}
+@keyframes xmasFall{to{top:105vh}}
+@keyframes xmasSway{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+.xmas-banner{background:#7f1d1d}
+.xmas-banner-inner{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:22px 16px;color:#fff;text-decoration:none;
+  background:linear-gradient(135deg,#991b1b,#b91c1c 45%,#14532d);border-bottom:3px solid #f5c542}
+.xmas-banner-badge{background:linear-gradient(90deg,#f5c542,#d4a017);color:#0a0a0a;font-weight:800;font-size:12px;letter-spacing:.8px;padding:5px 14px;border-radius:999px}
+.xmas-banner-title{margin:0;font-size:clamp(22px,4.5vw,36px);font-weight:800;color:#fff}
+.xmas-banner-sub{margin:0;font-size:clamp(13px,2.4vw,16px);color:#fde8e8;max-width:640px}
+.xmas-banner-days{display:inline-block;margin-left:6px;color:#f5c542;font-weight:800}
+.xmas-banner-cta{background:#f5c542;color:#0a0a0a;font-weight:800;padding:11px 24px;border-radius:999px;margin-top:4px;animation:bfPulse 2s ease-in-out infinite}
+.wide-promo-section.is-xmas .wide-promo-inner{background:linear-gradient(135deg,#991b1b,#14532d)!important}
+.wide-promo-section.is-xmas .wide-promo-tag{background:linear-gradient(90deg,#f5c542,#d4a017);color:#0a0a0a;border-color:transparent;font-weight:800}
+.wide-promo-section.is-xmas h2{color:#fff}
+.wide-promo-section.is-xmas .wide-promo-content .btn-hero-primary{background:#f5c542;color:#0a0a0a;font-weight:800}
+@media (prefers-reduced-motion:reduce){.xmas-garland,.xmas-banner-cta{animation:none}}

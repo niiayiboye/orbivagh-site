@@ -1910,3 +1910,68 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch(e) {}
 
 });
+
+/* ── Christmas look ────────────────────────────────────────────────────────
+   Shows only between XMAS_FROM and XMAS_UNTIL (UTC) and removes itself after,
+   so nothing needs switching off. To end it early, set the key obv_xmas to
+   'off' in the settings table. Looks only: it never touches prices. */
+(function obvChristmas() {
+  const XMAS_FROM = Date.parse('2026-12-03T00:00:00Z');
+  const XMAS_UNTIL = Date.parse('2026-12-26T00:00:00Z');
+  const XMAS_DAY = Date.parse('2026-12-25T00:00:00Z');
+  function start() {
+    try {
+      const now = Date.now();
+      if (now < XMAS_FROM || now >= XMAS_UNTIL) return;
+      if (localStorage.getItem('obv_xmas') === 'off') return;
+      if (!document.getElementById('mainHeader') || document.getElementById('xmasGarland')) return;
+      document.documentElement.classList.add('xmas');
+
+      // string of lights above the header
+      const g = document.createElement('div');
+      g.id = 'xmasGarland'; g.className = 'xmas-garland'; g.setAttribute('aria-hidden', 'true');
+      document.body.insertBefore(g, document.body.firstChild);
+
+      // gentle snowfall (skipped for people who prefer reduced motion)
+      if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        const snow = document.createElement('div');
+        snow.className = 'xmas-snow'; snow.setAttribute('aria-hidden', 'true');
+        const n = window.innerWidth < 700 ? 14 : 28;
+        for (let i = 0; i < n; i++) {
+          const f = document.createElement('i'); f.className = 'xmas-flake';
+          const s = 4 + Math.random() * 6;
+          f.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + s.toFixed(1) +
+            'px;animation-duration:' + (9 + Math.random() * 10).toFixed(1) + 's,' + (3 + Math.random() * 3).toFixed(1) +
+            's;animation-delay:-' + (Math.random() * 15).toFixed(1) + 's,0s;opacity:' + (0.5 + Math.random() * 0.5).toFixed(2);
+          snow.appendChild(f);
+        }
+        document.body.appendChild(snow);
+      }
+
+      // home page only: Christmas banner above the hero + the lower wide banner
+      const hero = document.getElementById('heroBanner');
+      if (hero && !document.getElementById('xmasBanner')) {
+        const days = Math.max(0, Math.ceil((XMAS_DAY - now) / 864e5));
+        const b = document.createElement('section');
+        b.id = 'xmasBanner'; b.className = 'xmas-banner';
+        b.innerHTML = '<a href="shop.html" class="xmas-banner-inner">' +
+          '<div class="xmas-banner-badge">🎄 EARLY CHRISTMAS</div>' +
+          '<h2 class="xmas-banner-title">Early Christmas Deals are here</h2>' +
+          '<p class="xmas-banner-sub">Treat your home to TVs, ACs, fridges, washers &amp; more. <b>Pay on delivery.</b>' +
+          (days > 0 ? ' <span class="xmas-banner-days">' + days + (days === 1 ? ' day' : ' days') + ' to Christmas</span>' : '') + '</p>' +
+          '<span class="xmas-banner-cta">Shop Christmas Deals <i class="fas fa-arrow-right"></i></span></a>';
+        hero.parentNode.insertBefore(b, hero);
+      }
+      const wp = document.getElementById('wideBfPromo');
+      if (wp && !wp.classList.contains('is-bf')) {
+        const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+        wp.classList.add('is-xmas');
+        set('wpTag', '🎁 Christmas');
+        set('wpTitle', 'Give the gift of a better home');
+        set('wpText', 'Early Christmas deals on TVs, ACs, fridges and washers from Samsung, TCL, Nasco and Midea. Order online and pay on delivery.');
+        const b1 = document.getElementById('wpBtn1'); if (b1) { b1.href = 'shop.html'; b1.textContent = 'Shop Christmas Deals'; }
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
