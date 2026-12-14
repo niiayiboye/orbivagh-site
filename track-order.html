@@ -187,7 +187,7 @@ const STATUS_STEPS = [
   { key: 'delivered',  label: 'Delivered',  icon: 'fa-truck' },
 ];
 
-function lookupOrder() {
+async function lookupOrder() {
   const idInput = document.getElementById('trackOrderId').value.trim();
   const phoneInput = document.getElementById('trackPhone').value.trim();
   const errorBox = document.getElementById('trackErrorBox');
@@ -200,9 +200,18 @@ function lookupOrder() {
     return;
   }
 
-  let orders = [];
-  try { orders = JSON.parse(localStorage.getItem('obv_orders') || '[]'); } catch(e) {}
-  const order = orders.find(o => String(o.id) === idInput.replace(/^#/, '') && phoneDigitsMatch(o.phone, phoneInput));
+  let order = null;
+  try {
+    const idNum = parseInt(idInput.replace(/^#/, ''), 10);
+    if (idNum > 0) {
+      const res = await fetch(`${SB_URL}/rest/v1/rpc/track_order`, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_id: idNum, p_phone: phoneInput })
+      });
+      if (res.ok) order = await res.json();
+    }
+  } catch(e) {}
 
   if (!order) {
     errorBox.innerHTML = `<div class="track-error"><i class="fas fa-exclamation-circle" style="margin-top:2px"></i><div>We couldn't find an order matching that number and phone number. Double-check both and try again, or <a href="contact.html" style="color:#b91c1c;font-weight:700">contact us</a> for help.</div></div>`;

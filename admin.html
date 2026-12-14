@@ -2415,7 +2415,7 @@ function addOrderNote(id) {
 }
 function deleteOrder(id) {
   lsSet('obv_orders',lsGet('obv_orders',[]).filter(o=>o.id!==id));
-  sbPush('obv_orders');
+  sbDeleteOrder(id);
   toast('Order deleted','ok'); loadOrders(); filterOrders(); updatePendingBadge(); renderDashboard();
 }
 let currentOrderItems = [];
@@ -2504,21 +2504,17 @@ function renderOrderItemsList(){
 }
 
 
-function saveManualOrder(printInvoice) {
+async function saveManualOrder(printInvoice) {
   const name=document.getElementById('ao_name').value.trim();
   const phone=document.getElementById('ao_phone').value.trim();
   if(!name||!phone){toast('Name and phone required','err');return;}
   if(!currentOrderItems.length){toast('Add at least one item','err');return;}
   const items=currentOrderItems;
   const total=items.reduce((s,i)=>s+(i.price*(i.qty||1)),0);
-  const orders=lsGet('obv_orders',[]);
-  const maxId=orders.length?Math.max(...orders.map(o=>o.id)):1000;
-  const newId=maxId+1;
-  orders.push({id:newId,customerName:name,phone,deliveryArea:document.getElementById('ao_area').value.trim(),
+  const newOrder={customerName:name,phone,deliveryArea:document.getElementById('ao_area').value.trim(),
     items,total,notes:document.getElementById('ao_notes').value.trim(),status:'pending',
-    paid:document.getElementById('ao_paid').checked,paymentMethod:document.getElementById('ao_paymentMethod').value,
-    createdAt:new Date().toISOString()});
-  lsSet('obv_orders',orders); sbPush('obv_orders');
+    paid:document.getElementById('ao_paid').checked,paymentMethod:document.getElementById('ao_paymentMethod').value};
+  let savedOrder; try{ savedOrder=await sbCreateOrder(newOrder); }catch(e){ toast('Could not save the order ('+(e.message||e)+')','err'); return; }
   toast('Order saved!','ok'); closeModal('addOrderModal');
   currentOrderItems=[];
   ['ao_name','ao_phone','ao_area','ao_notes','ao_productPick','ao_pickPrice'].forEach(id=>document.getElementById(id).value='');
@@ -2528,7 +2524,7 @@ function saveManualOrder(printInvoice) {
   document.getElementById('ao_returningNote').style.display='none';
   renderOrderItemsList();
   loadOrders(); filteredOrders=[...ORDERS].reverse(); renderOrdersTable(); updatePendingBadge(); renderDashboard();
-  if (printInvoice) generateInvoice(newId);
+  if (printInvoice) generateInvoice(savedOrder.id);
 }
 
 /* ── Deals ── */

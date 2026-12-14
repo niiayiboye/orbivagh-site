@@ -98,7 +98,7 @@ function renderConfirmationCard() {
   const card = document.getElementById('confirmCard');
   const params = new URLSearchParams(window.location.search);
   const orderId = params.get('order');
-  const orders = JSON.parse(localStorage.getItem('obv_orders') || '[]');
+  const orders = JSON.parse(localStorage.getItem('obv_my_orders') || '[]');
   const order = orders.find(o => String(o.id) === orderId);
 
   if (!orderId || !order) {
@@ -177,7 +177,7 @@ function renderConfirmationCard() {
 }
 
 function downloadConfirmationReceipt(orderId) {
-  const orders = JSON.parse(localStorage.getItem('obv_orders') || '[]');
+  const orders = JSON.parse(localStorage.getItem('obv_my_orders') || '[]');
   const o = orders.find(x => String(x.id) === String(orderId));
   if (!o) return;
   const methodLabel = { momo: 'Mobile Money', card: 'Card', cod: 'Cash on Delivery' }[o.paymentMethod] || o.paymentMethod;

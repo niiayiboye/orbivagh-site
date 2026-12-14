@@ -429,26 +429,10 @@ async function saveAndConfirmOrder(paymentMethod, paystackRef) {
     return { name: i.name, qty: i.qty || 1, price: i.price, sku: i.id, model: prod?.model || '' };
   });
 
-  // Re-fetch the current order list fresh from Supabase right before writing,
-  // instead of trusting whatever was cached in this browser at page-load
-  // time. Orders are stored as a single row, so two customers checking out
-  // around the same time could otherwise silently overwrite each other's
-  // order — this narrows that risk down to a near-impossible window instead
-  // of the whole time both people spend on the checkout page.
-  let orders = JSON.parse(localStorage.getItem('obv_orders') || '[]');
-  try {
-    const res = await fetch(`${SB_URL}/rest/v1/kv_store?key=eq.obv_orders&select=value`, {
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
-    });
-    if (res.ok) {
-      const rows = await res.json();
-      if (rows.length) orders = JSON.parse(rows[0].value);
-    }
-  } catch(e) {}
-
-  const maxId  = orders.length ? Math.max(...orders.map(o => o.id)) : 1000;
-  const order  = {
-    id: maxId + 1,
+  // The order is sent to a private table through a database function (customers
+  // can no longer read or edit other people's orders). The server assigns the
+  // order number. Retried a few times because a paid order must never be lost.
+  const order = {
     customerName: firstName + (lastName ? ' ' + lastName : ''),
     phone, email,
     fulfillment: currentFulfillment,
@@ -458,12 +442,32 @@ async function saveAndConfirmOrder(paymentMethod, paystackRef) {
     promoCode: appliedPromo?.code || null,
     paymentMethod,
     paymentRef: paystackRef || null,
-    status: paystackRef ? 'confirmed' : 'pending',
-    createdAt: new Date().toISOString()
+    status: paystackRef ? 'confirmed' : 'pending'
   };
-  orders.push(order);
-  localStorage.setItem('obv_orders', JSON.stringify(orders));
-  sbPush('obv_orders');
+  let saved = null;
+  for (let attempt = 0; attempt < 4 && !saved; attempt++) {
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/rpc/place_order`, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ o: order })
+      });
+      if (res.ok) saved = await res.json();
+      else if (res.status >= 400 && res.status < 500) break;   // rejected: retrying will not help
+    } catch (e) {}
+    if (!saved) await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+  }
+  if (!saved || !saved.id) {
+    showToast('error', 'Order not saved', 'We could not save your order. Please check your internet and try again, or message us on WhatsApp.' + (paystackRef ? ' Your payment reference is ' + paystackRef + '.' : ''), 'fas fa-exclamation-circle');
+    const b = document.querySelector('.order-summary-card .btn-primary'); if (b) { b.innerHTML = '<i class="fas fa-lock"></i> Place Order'; b.disabled = false; b.classList.remove('shimmer'); }
+    return;
+  }
+  Object.assign(order, saved.order || {}, { id: saved.id });
+  // Keep this customer's own copy on their device for the confirmation page
+  try {
+    const mine = JSON.parse(localStorage.getItem('obv_my_orders') || '[]');
+    mine.push(order); localStorage.setItem('obv_my_orders', JSON.stringify(mine.slice(-20)));
+  } catch (e) {}
 
   // Count this code as used only once an order actually completes — not
   // when it's merely applied in the input box, since someone could apply
