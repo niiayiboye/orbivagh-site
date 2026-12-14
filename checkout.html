@@ -474,13 +474,9 @@ async function saveAndConfirmOrder(paymentMethod, paystackRef) {
   // a code and then abandon checkout without ever ordering.
   if (appliedPromo) {
     try {
-      let codes = JSON.parse(localStorage.getItem('obv_promo_codes') || '[]');
-      const p = codes.find(c => c.code === appliedPromo.code);
-      if (p) {
-        p.usedCount = (p.usedCount || 0) + 1;
-        localStorage.setItem('obv_promo_codes', JSON.stringify(codes));
-        sbPush('obv_promo_codes');
-      }
+      fetch(`${SB_URL}/rest/v1/rpc/use_promo`, { method: 'POST', keepalive: true,
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_code: appliedPromo.code }) });
     } catch(e) {}
   }
 
