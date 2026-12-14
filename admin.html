@@ -386,6 +386,7 @@ textarea{resize:vertical;min-height:70px}
         <button class="btn btn-primary" id="topAddBtn" onclick="openAddModal()" style="display:none"><i class="fas fa-plus"></i> Add Product</button>
         <button class="btn btn-primary" id="topAddOrderBtn" onclick="openAddOrderModal()" style="display:none"><i class="fas fa-plus"></i> Add Order</button>
         <button class="btn btn-primary" id="topAddDealBtn" onclick="openAddDealModal()" style="display:none"><i class="fas fa-plus"></i> New Deal</button>
+        <button class="btn btn-outline" id="alertBtn" onclick="togglePhoneAlerts()" title="Get a notification on this phone for every new order and cart lead"><i class="fas fa-bell"></i> <span id="alertBtnTxt">Phone alerts</span></button>
         <button class="btn btn-outline" onclick="hardRefreshAdmin()" title="Force-reload the latest version — use this after deploying a code update, or if data looks out of date"><i class="fas fa-sync-alt"></i></button>
         <button class="btn btn-outline" onclick="logout()" title="Logout"><i class="fas fa-sign-out-alt"></i></button>
       </div>
@@ -1058,6 +1059,7 @@ textarea{resize:vertical;min-height:70px}
         <div class="widget"><div class="widget-title">Cities</div><div id="anCities"></div></div>
         <div class="widget"><div class="widget-title">Devices</div><div id="anDevices"></div></div>
         <div class="widget" style="grid-column:1/-1"><div class="widget-title">Products added to cart</div><div id="anCartAdds"></div></div>
+        <div class="widget" style="grid-column:1/-1"><div class="widget-title">Cart leads — people who left their WhatsApp number <button onclick="loadCartLeads()" style="margin-left:8px;font-size:12px;background:none;border:1px solid #e2e8f0;border-radius:6px;padding:2px 10px;cursor:pointer;color:var(--muted)">↻</button></div><div id="anLeads" style="overflow:auto"></div></div>
       </div>
     </div>
 
@@ -1643,7 +1645,7 @@ function showPage(page) {
   if (page==='faqs')       renderFaqsGridAdmin();
   if (page==='supplier')   renderSupplierPage();
   if (page==='customers')  renderCustomersPage();
-  if (page==='analytics') { try{document.getElementById('anIgnoreMe').checked=localStorage.getItem('obv_me')==='1';}catch(e){} loadAnalytics(); }
+  if (page==='analytics') { try{document.getElementById('anIgnoreMe').checked=localStorage.getItem('obv_me')==='1';}catch(e){} loadAnalytics(); loadCartLeads(); }
   if (page==='history')   renderHistory();
   if (page==='settings')  loadSettings();
 }
@@ -2840,6 +2842,58 @@ async function loadAnalytics(){
     }
     _anRows=all; _anDays=days; renderAnalytics();
   }catch(e){ if(kp) kp.innerHTML='<div style="grid-column:1/-1;padding:20px;color:#b91c1c">Could not load analytics ('+escHtml(e.message||e)+').</div>'; }
+}
+
+/* ── Phone alerts (Web Push) + cart leads ── */
+const OBV_VAPID_PUBLIC = 'BE90NZI5brNd3MTcFBGUQI_1VwjmYYlwh-uT3CZXHS54F2BHPaDTZjRQCpzhuhX_q9RO5n2BnP4HPg71vbUBknM';
+function _b64ToU8(b){ const p='='.repeat((4-b.length%4)%4); const r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); }
+async function _alertSub(){ try{ const reg=await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); }catch(e){ return null; } }
+async function updateAlertBtn(){
+  const t=document.getElementById('alertBtnTxt'), b=document.getElementById('alertBtn'); if(!t||!b) return;
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){ t.textContent='Alerts n/a'; b.title='This browser cannot receive alerts. On iPhone: Share → Add to Home Screen, then open from the home screen.'; return; }
+  const s=await _alertSub(); t.textContent=s?'Alerts on':'Phone alerts'; b.style.color=s?'#16a34a':''; b.style.borderColor=s?'#16a34a':'';
+}
+async function togglePhoneAlerts(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){ toast('Alerts need an installed app on iPhone: tap Share → Add to Home Screen, then open Orbiva admin from the home screen.','err'); return; }
+  try{
+    const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription();
+    const token=await getValidAdminAccessToken(); if(!token){ toast('Please log in again','err'); return; }
+    const H={apikey:SB_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'};
+    if(sub){
+      await fetch(`${SB_URL}/rest/v1/push_subs?endpoint=eq.${encodeURIComponent(sub.endpoint)}`,{method:'DELETE',headers:H});
+      await sub.unsubscribe(); toast('Phone alerts turned off on this device','ok'); return updateAlertBtn();
+    }
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ toast('Notifications were blocked. Allow them in your browser/phone settings and try again.','err'); return; }
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64ToU8(OBV_VAPID_PUBLIC)});
+    const j=sub.toJSON();
+    const r=await fetch(`${SB_URL}/rest/v1/push_subs`,{method:'POST',headers:{...H,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200)})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    toast('Phone alerts are on for this device','ok'); updateAlertBtn();
+    reg.showNotification('Orbiva alerts are on',{body:'You will be notified of new orders and cart leads here.',icon:'/img/logo.jpeg'});
+  }catch(e){ toast('Could not turn on alerts: '+(e.message||e),'err'); }
+}
+window.addEventListener('load',()=>setTimeout(updateAlertBtn,800));
+
+function _leadWa(phone){ let d=String(phone||'').replace(/\D/g,''); if(d.startsWith('0')) d='233'+d.slice(1); return d; }
+async function loadCartLeads(){
+  const el=document.getElementById('anLeads'); if(!el) return;
+  try{
+    const token=await getValidAdminAccessToken(); if(!token){ el.innerHTML=''; return; }
+    const r=await fetch(`${SB_URL}/rest/v1/cart_leads?select=*&order=t.desc&limit=100`,{headers:{apikey:SB_KEY,Authorization:'Bearer '+token}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const rows=await r.json();
+    if(!rows.length){ el.innerHTML='<div style="color:var(--muted);font-size:13px;padding:6px 0">No leads yet. A small box asks visitors for their WhatsApp number after they add something to the cart.</div>'; return; }
+    el.innerHTML='<table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="text-align:left;color:var(--muted)"><th style="padding:4px 6px">When</th><th style="padding:4px 6px">Customer</th><th style="padding:4px 6px">Cart</th><th style="padding:4px 6px"></th></tr>'+rows.map(l=>{
+      const items=(l.items||[]).map(i=>escHtml((i.name||'')+(i.qty>1?' ×'+i.qty:''))).join('<br>');
+      const msg=encodeURIComponent('Hello'+(l.name?' '+l.name:'')+', this is Orbiva Technologies. You showed interest in '+((l.items||[]).map(i=>i.name).slice(0,2).join(' and ')||'one of our products')+'. How can we help you complete your order? Pay on delivery is available.');
+      const done=l.status==='contacted';
+      return `<tr style="border-top:1px solid #eef2f7;${done?'opacity:.55':''}"><td style="padding:6px;white-space:nowrap">${escHtml(String(l.t).slice(5,16).replace('T',' '))}</td><td style="padding:6px"><b>${escHtml(l.name||'—')}</b><br>${escHtml(l.phone)}</td><td style="padding:6px">${items}${l.total?'<br><b>GH₵ '+Number(l.total).toLocaleString()+'</b>':''}</td><td style="padding:6px;white-space:nowrap"><a class="btn btn-outline" style="padding:4px 10px;text-decoration:none;color:#16a34a;border-color:#16a34a" target="_blank" rel="noopener" href="https://wa.me/${_leadWa(l.phone)}?text=${msg}" onclick="markLeadContacted(${l.id})"><i class="fab fa-whatsapp"></i> WhatsApp</a> ${done?'<span style="color:#16a34a;font-size:11px">contacted</span>':''}</td></tr>`;
+    }).join('')+'</table>';
+  }catch(e){ el.innerHTML='<div style="color:#b91c1c;font-size:13px">Could not load leads ('+escHtml(e.message||e)+')</div>'; }
+}
+async function markLeadContacted(id){
+  try{ const token=await getValidAdminAccessToken(); await fetch(`${SB_URL}/rest/v1/cart_leads?id=eq.${id}`,{method:'PATCH',headers:{apikey:SB_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({status:'contacted'})}); setTimeout(loadCartLeads,600); }catch(e){}
 }
 let _anDays=7;
 function anTable(rows,total){
