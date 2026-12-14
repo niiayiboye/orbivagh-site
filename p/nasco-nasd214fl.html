@@ -960,14 +960,15 @@ function submitProductReview(productId) {
   if (!name) { showToast('error', 'Name Needed', 'Enter your name so we know who to thank.', 'fas fa-user'); return; }
   if (!comment) { showToast('error', 'Review Needed', 'Share a few words about the product.', 'fas fa-comment'); return; }
 
-  let reviews = [];
-  try { reviews = JSON.parse(localStorage.getItem('obv_reviews') || '[]'); } catch(e) {}
-  // Public submissions start as "pending" — never shown until admin
-  // approves them, unlike reviews admin enters directly (e.g. from
-  // friends), which go straight to approved.
-  reviews.push({ id: 'rev_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), productId, name, rating, comment, status: 'pending', createdAt: new Date().toISOString() });
-  localStorage.setItem('obv_reviews', JSON.stringify(reviews));
-  if (typeof sbPush === 'function') sbPush('obv_reviews');
+  // Sent through a protected server function: it forces the review to "pending"
+  // (never shown until admin approves) and cannot touch anyone else's reviews.
+  fetch(`${SB_URL}/rest/v1/rpc/submit_review`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ r: { productId, name, rating, comment } })
+  }).then(res => {
+    if (!res.ok) showToast('error', 'Not sent', 'We could not send your review. Please try again.', 'fas fa-exclamation-circle');
+  }).catch(() => showToast('error', 'Not sent', 'We could not send your review. Please check your internet and try again.', 'fas fa-exclamation-circle'));
 
   document.getElementById('revFormName').value = '';
   document.getElementById('revFormComment').value = '';
