@@ -23,6 +23,26 @@ async function sbSync() {
     if (!res.ok) return;
     const rows = await res.json();
     rows.forEach(r => localStorage.setItem(r.key, r.value));
+    // Orders live in a private table. Only the signed-in admin can read them;
+    // for everyone else any old cached copy is wiped from this device.
+    if (adminToken) {
+      try {
+        let all = [], from = 0;
+        while (from < 20000) {
+          const or = await fetch(`${SB_URL}/rest/v1/orders?select=data&order=id.asc`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${adminToken}`, Range: from + '-' + (from + 999) } });
+          if (!or.ok) { all = null; break; }
+          const part = await or.json(); all = all.concat(part);
+          if (part.length < 1000) break; from += 1000;
+        }
+        if (all) {
+          const arr = all.map(r => r.data);
+          localStorage.setItem('obv_orders', JSON.stringify(arr));
+          window._ordersSnap = {}; arr.forEach(o => { window._ordersSnap[o.id] = JSON.stringify(o); });
+        }
+      } catch (e) {}
+    } else {
+      localStorage.removeItem('obv_orders');
+    }
     applyBranding();
     applyDeliveryText();
     applyComboPageVisibility();
@@ -96,6 +116,7 @@ async function getValidAdminAccessToken() {
    otherwise falls back to the public key, which the database only accepts
    for order records. */
 async function sbPush(key) {
+  if (key === 'obv_orders') return sbPushOrders();
   let value = localStorage.getItem(key);
   if (value === null) return;
   let stripped = false;
@@ -135,6 +156,47 @@ async function sbPush(key) {
   }).catch(() => {
     if (typeof window.sbPushError === 'function') window.sbPushError(key, 'network', kb);
   });
+}
+
+/* Admin only: save changed orders to the private orders table. Only rows that
+   differ from what was loaded are sent, so a stale admin screen can't overwrite
+   an order that arrived in the meantime. */
+async function sbPushOrders() {
+  try {
+    const token = await getValidAdminAccessToken(); if (!token) return;
+    const local = JSON.parse(localStorage.getItem('obv_orders') || '[]');
+    const snap = window._ordersSnap || (window._ordersSnap = {});
+    const changed = local.filter(o => snap[o.id] !== JSON.stringify(o));
+    if (!changed.length) return;
+    const r = await fetch(`${SB_URL}/rest/v1/orders?on_conflict=id`, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(changed.map(o => ({ id: o.id, data: o })))
+    });
+    if (!r.ok) { if (typeof window.sbPushError === 'function') window.sbPushError('obv_orders', r.status, 0); return; }
+    changed.forEach(o => { snap[o.id] = JSON.stringify(o); });
+  } catch (e) { if (typeof window.sbPushError === 'function') window.sbPushError('obv_orders', 'network', 0); }
+}
+async function sbDeleteOrder(id) {
+  try {
+    const token = await getValidAdminAccessToken(); if (!token) return;
+    await fetch(`${SB_URL}/rest/v1/orders?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` } });
+    if (window._ordersSnap) delete window._ordersSnap[id];
+  } catch (e) {}
+}
+/* Admin: create an order through the same server function customers use, so the
+   order number can never clash with a customer's order. */
+async function sbCreateOrder(order) {
+  const token = await getValidAdminAccessToken(); if (!token) throw new Error('login');
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/place_order`, { method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ o: order }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const res = await r.json();
+  const full = Object.assign({}, order, res.order || {}, { id: res.id });
+  const local = JSON.parse(localStorage.getItem('obv_orders') || '[]'); local.push(full);
+  localStorage.setItem('obv_orders', JSON.stringify(local));
+  (window._ordersSnap || (window._ordersSnap = {}))[full.id] = JSON.stringify(full);
+  return full;
 }
 
 function applyDeliveryText() {
