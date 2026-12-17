@@ -1968,7 +1968,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           (before && days > 0 ? '<div class="xmas-banner-days">' + days + (days === 1 ? ' day' : ' days') + ' to Christmas</div>' : '') +
           '<p class="xmas-banner-sub">' + sub + '</p>' +
           '<div class="xmas-chips"><span class="xmas-chips-label">Gift ideas:</span>' + chips + '</div>' +
-          '<a href="shop.html" class="xmas-banner-cta">Shop Christmas Gifts <i class="fas fa-arrow-right"></i></a></div>';
+          '<a href="deals.html?g=christmas&utm_source=site&utm_medium=banner&utm_campaign=christmas" class="xmas-banner-cta">Shop Christmas Gifts <i class="fas fa-arrow-right"></i></a></div>';
         hero.parentNode.insertBefore(b, hero);
       }
       const wp = document.getElementById('wideBfPromo');
@@ -1978,7 +1978,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         set('wpTag', '🎁 Christmas');
         set('wpTitle', 'The gift they will use every day');
         set('wpText', 'Treat your family to a TV, AC, fridge or washer from Samsung, TCL, Nasco and Midea. Order online and pay on delivery.');
-        const b1 = document.getElementById('wpBtn1'); if (b1) { b1.href = 'shop.html'; b1.textContent = 'Shop Christmas Gifts'; }
+        const b1 = document.getElementById('wpBtn1'); if (b1) { b1.href = 'deals.html?g=christmas&utm_source=site&utm_medium=wide_banner&utm_campaign=christmas'; b1.textContent = 'Shop Christmas Gifts'; }
       }
     } catch (e) {}
   }
