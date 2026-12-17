@@ -548,7 +548,7 @@ textarea{resize:vertical;min-height:70px}
     <div class="content" id="page-products" style="display:none">
       <div id="promoPanel" style="background:#fff;border:1.5px solid #bfdbfe;border-radius:12px;padding:14px 16px;margin-bottom:14px"></div>
       <div class="toolbar">
-        <input class="search-input" type="text" id="searchBox" placeholder="Search products..." oninput="filterProducts()">
+        <input class="search-input" type="text" id="searchBox" placeholder="Search products..." oninput="debouncedFilterProducts()">
         <select class="filter-sel" id="filterCat" onchange="filterProducts()">
         </select>
         <select class="filter-sel" id="filterBrand" onchange="filterProducts()">
@@ -2680,14 +2680,47 @@ function deleteDeal(id){
 }
 
 /* ── Products ── */
+/* ── Product search (admin) ─────────────────────────────────────────────
+   Every word you type must match the start of a word in the product's name,
+   brand, model, id or category — in any order — or appear inside its model /
+   id with the dashes removed ("nasj50" finds NAS-J50FBFL). Sizes are written
+   the same way on both sides (43", 43'', 43 inch, 43in → 43inch; 9 kg, 9kgs;
+   1.5 hp; 12 ltr…), so "tcl 43 tv" finds "TCL 43'' UHD 4K Smart TV". */
+function adminNorm(s){
+  return String(s==null?'':s).toLowerCase()
+    .replace(/(\d)\s*(?:″|”|“|"|''|inches|inch|in\b)/g,'$1inch ')
+    .replace(/(\d)\s*(?:ltrs|ltr|litres|litre|liters|liter|l\b)/g,'$1l ')
+    .replace(/(\d)\s*(?:kgs|kg)\b/g,'$1kg ')
+    .replace(/(\d)\s*(?:watts|watt|w)\b/g,'$1w ')
+    .replace(/(\d)\s*hp\b/g,'$1hp ')
+    .replace(/[^a-z0-9.]+/g,' ').replace(/(^|\s)\.+|\.+(?=\s|$)/g,' ').trim();
+}
+function adminSearchTokens(q){ const n=adminNorm(q); return n?n.split(/\s+/):[]; }
+const _pSearchIdx=new WeakMap();
+function _productIndex(p){
+  let ix=_pSearchIdx.get(p);
+  if(!ix){
+    const text=adminNorm([p.name,p.brand,p.model,p.id,(typeof CAT_LABELS!=='undefined'&&CAT_LABELS[p.category])||p.category].join(' '));
+    ix={words:text.split(/\s+/),compact:String((p.model||'')+(p.id||'')).toLowerCase().replace(/[^a-z0-9]/g,'')};
+    _pSearchIdx.set(p,ix);
+  }
+  return ix;
+}
+function productMatchesTokens(p,tokens){
+  const ix=_productIndex(p);
+  return tokens.every(t=>ix.words.some(w=>w.startsWith(t))||(t.length>=3&&ix.compact.includes(t.replace(/[^a-z0-9]/g,''))));
+}
+let _fpTimer=null;
+function debouncedFilterProducts(){ clearTimeout(_fpTimer); _fpTimer=setTimeout(()=>filterProducts(),150); }
 function filterProducts(preservePage){
-  const q=document.getElementById('searchBox').value.toLowerCase();
+  const q=document.getElementById('searchBox').value.trim().toLowerCase();
+  const qTokens=adminSearchTokens(q);
   const cat=document.getElementById('filterCat').value;
   const br=document.getElementById('filterBrand').value;
   const img=document.getElementById('filterImg').value;
   const vis=document.getElementById('filterVis').value;
   filtered=adminProds.filter(p=>{
-    if(q&&!p.name.toLowerCase().includes(q)&&!(p.model||'').toLowerCase().includes(q)&&!(p.brand||'').toLowerCase().includes(q)&&!(p.id||'').toLowerCase().includes(q)) return false;
+    if(qTokens.length&&!productMatchesTokens(p,qTokens)) return false;
     if(cat&&p.category!==cat) return false;
     if(br&&p.brandId!==br&&(p.brand||'').toLowerCase()!==br.toLowerCase()) return false;
     const hasImg=p.images&&p.images[0];
@@ -2714,6 +2747,7 @@ function clearProductFilters(){
   filtered=[...adminProds];currentPage=1;renderTable();
 }
 function renderTable(){
+  const _promoSet=new Set(getPromoList());
   // If the current page no longer has anything on it (e.g. the item that
   // kept a later page valid just got edited out of the filtered view, or
   // deleted), fall back to the last real page instead of showing a blank
@@ -2742,7 +2776,7 @@ function renderTable(){
         ?'<span style="color:var(--success);font-size:12px;font-weight:600"><i class="fas fa-check-circle"></i> Yes</span>'
         :'<span style="color:#ea580c;font-size:12px;font-weight:700"><i class="fas fa-exclamation-triangle"></i> No image</span>'}</td>
       <td><div class="actions-cell">
-        <button class="btn btn-outline btn-sm" onclick="togglePromoted('${p.id}')" title="${getPromoList().includes(String(p.id))?'Remove from ads promo link':'Advertise — add to the ads promo link'}" style="${getPromoList().includes(String(p.id))?'background:#1d4ed8;color:#fff;border-color:#1d4ed8':''}"><i class="fas fa-bullhorn"></i></button>
+        <button class="btn btn-outline btn-sm" onclick="togglePromoted('${p.id}')" title="${_promoSet.has(String(p.id))?'Remove from ads promo link':'Advertise — add to the ads promo link'}" style="${_promoSet.has(String(p.id))?'background:#1d4ed8;color:#fff;border-color:#1d4ed8':''}"><i class="fas fa-bullhorn"></i></button>
         <button class="btn btn-outline btn-sm" onclick="toggleProductBlackFriday('${p.id}')" title="${p.blackFriday?'Remove from Black Friday deals':'Add to Black Friday deals'}" style="${p.blackFriday?'background:#111;color:#f5c542;border-color:#111':''}"><i class="fas fa-tag"></i></button>
         <button class="btn btn-outline btn-sm" onclick="toggleProductHidden('${p.id}')" title="${p.hidden?'Unhide':'Hide from site'}"><i class="fas ${p.hidden?'fa-eye':'fa-eye-slash'}"></i></button>
         <button class="btn btn-outline btn-sm" onclick="openEditModal('${p.id}')"><i class="fas fa-edit"></i></button>
