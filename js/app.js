@@ -1924,13 +1924,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const now = Date.now();
       if (now < XMAS_FROM || now >= XMAS_UNTIL) return;
       if (localStorage.getItem('obv_xmas') === 'off') return;
-      if (!document.getElementById('mainHeader') || document.getElementById('xmasGarland')) return;
+      if (!document.getElementById('mainHeader')) return;
       document.documentElement.classList.add('xmas');
-
-      // string of lights above the header
-      const g = document.createElement('div');
-      g.id = 'xmasGarland'; g.className = 'xmas-garland'; g.setAttribute('aria-hidden', 'true');
-      document.body.insertBefore(g, document.body.firstChild);
 
       // gentle snowfall (skipped for people who prefer reduced motion)
       if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
