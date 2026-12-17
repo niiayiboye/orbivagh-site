@@ -1916,8 +1916,8 @@ document.addEventListener('DOMContentLoaded', async () => {
    so nothing needs switching off. To end it early, set the key obv_xmas to
    'off' in the settings table. Looks only: it never touches prices. */
 (function obvChristmas() {
-  const XMAS_FROM = Date.parse('2026-12-03T00:00:00Z');
-  const XMAS_UNTIL = Date.parse('2026-12-26T00:00:00Z');
+  const XMAS_FROM = Date.parse('2026-12-01T00:00:00Z');
+  const XMAS_UNTIL = Date.parse('2027-01-01T00:00:00Z');
   const XMAS_DAY = Date.parse('2026-12-25T00:00:00Z');
   function start() {
     try {
@@ -1952,14 +1952,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       const hero = document.getElementById('heroBanner');
       if (hero && !document.getElementById('xmasBanner')) {
         const days = Math.max(0, Math.ceil((XMAS_DAY - now) / 864e5));
+        const before = now < XMAS_DAY, onDay = !before && now < XMAS_DAY + 864e5;
+        const title = before ? 'Make this Christmas unforgettable' : onDay ? 'Merry Christmas from Orbiva' : 'Start the new year in comfort';
+        const sub = before
+          ? 'Give your family the gift of comfort: a new TV, AC, fridge or washer, delivered to your door. <b>Pay on delivery.</b>'
+          : onDay ? 'Wishing you and your family joy, peace and good health. Our festive deals are still on. <b>Pay on delivery.</b>'
+          : 'Our festive deals run to the end of December. Upgrade your home for the year ahead. <b>Pay on delivery.</b>';
+        const chips = [['tv', 'Smart TVs'], ['ac', 'Air Conditioners'], ['fridge', 'Fridges & Freezers'], ['laundry', 'Washing Machines'], ['kitchen', 'Kitchen']]
+          .map(c => '<a class="xmas-chip" href="shop.html?cat=' + c[0] + '">' + c[1].replace('&', '&amp;') + '</a>').join('');
         const b = document.createElement('section');
         b.id = 'xmasBanner'; b.className = 'xmas-banner';
-        b.innerHTML = '<a href="shop.html" class="xmas-banner-inner">' +
-          '<div class="xmas-banner-badge">🎄 EARLY CHRISTMAS</div>' +
-          '<h2 class="xmas-banner-title">Early Christmas Deals are here</h2>' +
-          '<p class="xmas-banner-sub">Treat your home to TVs, ACs, fridges, washers &amp; more. <b>Pay on delivery.</b>' +
-          (days > 0 ? ' <span class="xmas-banner-days">' + days + (days === 1 ? ' day' : ' days') + ' to Christmas</span>' : '') + '</p>' +
-          '<span class="xmas-banner-cta">Shop Christmas Deals <i class="fas fa-arrow-right"></i></span></a>';
+        b.innerHTML = '<div class="xmas-banner-inner">' +
+          '<div class="xmas-orn" aria-hidden="true">\u2726 \uD83C\uDF84 \u2726 \uD83C\uDF81 \u2726 \uD83C\uDF84 \u2726</div>' +
+          '<h2 class="xmas-banner-title">' + title + '</h2>' +
+          (before && days > 0 ? '<div class="xmas-banner-days">' + days + (days === 1 ? ' day' : ' days') + ' to Christmas</div>' : '') +
+          '<p class="xmas-banner-sub">' + sub + '</p>' +
+          '<div class="xmas-chips"><span class="xmas-chips-label">Gift ideas:</span>' + chips + '</div>' +
+          '<a href="deals.html?g=christmas&utm_source=site&utm_medium=banner&utm_campaign=christmas" class="xmas-banner-cta">Shop Christmas Gifts <i class="fas fa-arrow-right"></i></a></div>';
         hero.parentNode.insertBefore(b, hero);
       }
       const wp = document.getElementById('wideBfPromo');
@@ -1967,9 +1976,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
         wp.classList.add('is-xmas');
         set('wpTag', '🎁 Christmas');
-        set('wpTitle', 'Give the gift of a better home');
-        set('wpText', 'Early Christmas deals on TVs, ACs, fridges and washers from Samsung, TCL, Nasco and Midea. Order online and pay on delivery.');
-        const b1 = document.getElementById('wpBtn1'); if (b1) { b1.href = 'shop.html'; b1.textContent = 'Shop Christmas Deals'; }
+        set('wpTitle', 'The gift they will use every day');
+        set('wpText', 'Treat your family to a TV, AC, fridge or washer from Samsung, TCL, Nasco and Midea. Order online and pay on delivery.');
+        const b1 = document.getElementById('wpBtn1'); if (b1) { b1.href = 'deals.html?g=christmas&utm_source=site&utm_medium=wide_banner&utm_campaign=christmas'; b1.textContent = 'Shop Christmas Gifts'; }
       }
     } catch (e) {}
   }
