@@ -1702,7 +1702,15 @@ async function init() {
   loadProducts(); loadOrders(); loadDeals(); loadPromoCodes();
   populateFilterBrand();
   renderDashboard(); updatePendingBadge(); updatePendingReviewBadge();
-  setInterval(()=>{ loadOrders(); updatePendingBadge(); }, 30000);
+  setInterval(async ()=>{
+    if (document.hidden) return;
+    const changed = await sbRefreshOrders();
+    loadOrders(); updatePendingBadge();
+    if (changed) {
+      try { const po=document.getElementById('page-orders'); if (po && po.style.display!=='none') filterOrders(); } catch(e) {}
+      try { const pd=document.getElementById('page-dashboard'); if (pd && pd.style.display!=='none') renderDashboard(); } catch(e) {}
+    }
+  }, 30000);
 }
 
 /* ── Products (localStorage-based overlay on data.js) ── */

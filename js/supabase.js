@@ -177,6 +177,32 @@ async function sbPushOrders() {
     changed.forEach(o => { snap[o.id] = JSON.stringify(o); });
   } catch (e) { if (typeof window.sbPushError === 'function') window.sbPushError('obv_orders', 'network', 0); }
 }
+/* Admin: pull in orders placed since this screen loaded, without overwriting any
+   change that has not been saved yet. Returns true when something changed. */
+async function sbRefreshOrders() {
+  try {
+    const token = await getValidAdminAccessToken(); if (!token) return false;
+    let all = [], from = 0;
+    while (from < 20000) {
+      const r = await fetch(`${SB_URL}/rest/v1/orders?select=data&order=id.asc`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, Range: from + '-' + (from + 999) } });
+      if (!r.ok) return false;
+      const part = await r.json(); all = all.concat(part);
+      if (part.length < 1000) break; from += 1000;
+    }
+    const snap = window._ordersSnap || (window._ordersSnap = {});
+    const local = JSON.parse(localStorage.getItem('obv_orders') || '[]');
+    const localById = {}; local.forEach(o => { localById[o.id] = o; });
+    const merged = all.map(r => {
+      const l = localById[r.data.id];
+      return (l && snap[l.id] !== JSON.stringify(l)) ? l : r.data;   // keep unsaved local edits
+    });
+    const before = JSON.stringify(local), after = JSON.stringify(merged);
+    if (before === after) return false;
+    localStorage.setItem('obv_orders', after);
+    merged.forEach(o => { if (!(localById[o.id] && snap[o.id] !== JSON.stringify(localById[o.id]))) snap[o.id] = JSON.stringify(o); });
+    return true;
+  } catch (e) { return false; }
+}
 async function sbDeleteOrder(id) {
   try {
     const token = await getValidAdminAccessToken(); if (!token) return;
