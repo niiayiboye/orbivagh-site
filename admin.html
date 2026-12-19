@@ -2688,7 +2688,7 @@ function deleteDeal(id){
    1.5 hp; 12 ltr…), so "tcl 43 tv" finds "TCL 43'' UHD 4K Smart TV". */
 function adminNorm(s){
   return String(s==null?'':s).toLowerCase()
-    .replace(/(\d)\s*(?:″|”|“|"|''|inches|inch|in\b)/g,'$1inch ')
+    .replace(/(\d)\s*(?:["″′”“’‘´`']+|inches|inch|in\b)/g,'$1inch ')
     .replace(/(\d)\s*(?:ltrs|ltr|litres|litre|liters|liter|l\b)/g,'$1l ')
     .replace(/(\d)\s*(?:kgs|kg)\b/g,'$1kg ')
     .replace(/(\d)\s*(?:watts|watt|w)\b/g,'$1w ')
