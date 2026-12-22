@@ -1979,3 +1979,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+/* Footer copyright year: always the current year (2026 now, 2027 from 1 January). */
+(function(){
+  function setYear(){ var y = new Date().getFullYear(); document.querySelectorAll('#footerYear').forEach(function(e){ e.textContent = y; }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setYear); else setYear();
+})();
